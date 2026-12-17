@@ -34,7 +34,7 @@ Note also that this project has no official relationship with the [SPDX project]
 
 This is controlled via the [`org.spdx.useJARLicenseInfoOnly` JVM property](https://github.com/spdx/Spdx-Java-Library?tab=readme-ov-file#configuration-options), which defaults to `false` (i.e. method 2 is the default).  The challenge is that  `Spdx-Java-Library` can take a minute or more to download these assets the first time, and while `clj-spdx` does its best to workaround those costs (by parallelising the downloads), they remain substantial.
 
-By default `Spdx-Java-Library` will only retrieve these assets on demand, as required by calling code, which has the benefit of amortising the download cost.  However certain functions (especially those in the `spdx.matching` namespace) require all assets, so if you're using those functions you may notice a substantial pause the first time they're called.  Subsequent calls will be faster since `Spdx-Java-Library` makes use of a persistent local cache of the downloaded files, and that cache is checked for staleness infrequently (once per day, by default, but [also configurable](https://github.com/spdx/Spdx-Java-Library?tab=readme-ov-file#configuration-options)).
+By default `Spdx-Java-Library` will only retrieve these assets on demand, as required by calling code, which has the effect of amortising the download cost.  However certain functions (especially those in the `spdx.matching` namespace) require all assets, so if you're using those functions you may notice a substantial pause the first time they're called.  Subsequent calls will be faster since `Spdx-Java-Library` makes use of a persistent local cache of the downloaded files, and that cache is checked for staleness infrequently (once per month, by default in `clj-spdx`, but [also configurable](https://github.com/spdx/Spdx-Java-Library?tab=readme-ov-file#configuration-options)).
 
 Because of these unpredictable download costs, `clj-spdx` provides callers with the option to "force initialise" `Spdx-Java-Library` up front, which doesn't solve the performance problem but does at least make it deterministic; these are the various `init!` functions.  **Calling these `init!` functions is completely optional**, and if you're not performing matching it's better to _not_ call them and instead rely on `Spdx-Java-Library`'s default "lazy cache population" behaviour.
 
@@ -133,7 +133,7 @@ deps-try com.github.pmonks/clj-spdx
 (si/deprecated? "GPL-3.0")
 ;=> true
 
-; spdx.licenses and spdx.exceptions provide a similar set of fns
+; spdx.licenses and spdx.exceptions provide a similar set of identifier-type specific fns
 
 
 ;; A taste of the spdx.matching namespace
@@ -163,21 +163,22 @@ deps-try com.github.pmonks/clj-spdx
 
 ;; A taste of the spdx.expressions namespace
 
-(require '[spdx.expressions :as sexp])
+(require '[spdx.expressions :as sx])
 
-(sexp/parse "GPL-2.0+ WITH Classpath-exception-2.0 OR Apache-2.0")
+(sx/parse "GPL-2.0+ WITH Classpath-exception-2.0 OR Apache-2.0")
 ;=> [:or
 ;=>   {:license-id "Apache-2.0"}
 ;=>   {:license-id "GPL-2.0-or-later" :license-exception-id "Classpath-exception-2.0"}]
 
-(sexp/parse "documentref-foo:licenseref-bar with documentref-foo:additionref-bar")
+(sx/parse "documentref-foo:licenseref-bar with documentref-foo:additionref-bar")
 ;=> {:document-ref "foo"          :license-ref "bar"
 ;=>  :addition-document-ref "foo" :addition-ref "bar"}
 
-(sexp/parse "none and mit")
+(sx/parse "none and mit")
 ;=> [:and {:license-id "MIT"} {:special-form :none}]
 
-(sexp/canonicalise "mit and apache-2.0 or ecos-2.0+")
+; Expression canonicalisation
+(sx/canonicalise "mit and apache-2.0 or ecos-2.0+")
 ;=> "GPL-2.0-or-later WITH eCos-exception-2.0 OR (Apache-2.0 AND MIT)"
 
 
@@ -206,10 +207,11 @@ deps-try com.github.pmonks/clj-spdx
 ;=>  {:start 61 :end 84 :match "CLASSPATH-EXCEPTION-2.0" "Identifier" "CLASSPATH-EXCEPTION-2.0"})
 
 ; ...but they _are_ canonicalised by the id-seq-* fns, which also provide identifier type information
-(sre/id-seq-matches "initial text mpl-2.0 more text licenseref-foo even more text CLASSPATH-EXCEPTION-2.0 final text")
-;=> ({:start 13 :end 20 :match "mpl-2.0"                 :identifier "MPL-2.0"                 :type :license-id}
-;=>  {:start 31 :end 45 :match "licenseref-foo"          :identifier "LicenseRef-foo"          :type :license-ref :license-ref "foo"}
-;=>  {:start 61 :end 84 :match "CLASSPATH-EXCEPTION-2.0" :identifier "Classpath-exception-2.0" :type :exception-id})
+(sre/id-seq-matches "initial text mpl-2.0 more text licenseref-foo even more text CLASSPATH-EXCEPTION-2.0 some more text NoAssertion final text")
+;=> ({:start 13  :end 20  :match "mpl-2.0"                 :identifier "MPL-2.0"                 :type :license-id}
+;=>  {:start 31  :end 45  :match "licenseref-foo"          :identifier "LicenseRef-foo"          :type :license-ref :license-ref "foo"}
+;=>  {:start 61  :end 84  :match "CLASSPATH-EXCEPTION-2.0" :identifier "Classpath-exception-2.0" :type :exception-id}
+;=>  {:start 100 :end 111 :match "NoAssertion"             :identifier "NOASSERTION"             :type :special-form})
 ```
 
 ## Contributor Information

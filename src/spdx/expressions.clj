@@ -53,14 +53,12 @@
   or-expression          = and-expression (or and-expression)*
   expression             = ows or-expression ows")
 
-(def ^:private license-ids-fragment   (delay (s/join " | " (map #(str "#\"(?i:" (re/esc %) ")\"") (filter #(not (s/ends-with? % "+")) (sl/ids))))))  ; Filter out the few deprecated GNU ids that end in "+", since that's better handled by the grammar
-(def ^:private exception-ids-fragment (delay (s/join " | " (map #(str "#\"(?i:" (re/esc %) ")\"") (se/ids)))))
-
-(def ^:private grammar-d (delay (format grammar-format
-                                        @license-ids-fragment
-                                        @exception-ids-fragment)))
-
-(def ^:private parser-d (delay (insta/parser @grammar-d :start :expression)))
+(def ^:private parser-d (delay
+                          (let [license-ids            (filter #(not (s/ends-with? % "+")) (sl/ids))  ; Filter out the few deprecated GNU ids that end in "+", since that's better handled by the grammar (and would be ambiguous if left in)
+                                license-ids-fragment   (s/join " | " (map #(str "#\"(?i:" (re/esc %) ")\"") license-ids))
+                                exception-ids-fragment (s/join " | " (map #(str "#\"(?i:" (re/esc %) ")\"") (se/ids)))
+                                grammar                (format grammar-format license-ids-fragment exception-ids-fragment)]
+                            (insta/parser grammar :start :expression))))
 
 (defn- walk-internal
   "Internal implementation of [[walk]]."
@@ -225,34 +223,36 @@
   [x y]
   (cond
     ; license-ids first
-    (and (:license-id x) (:license-id y))   (if (and (= (s/lower-case (:license-id x)) (s/lower-case (:license-id y)))
-                                                     (= (:or-later? x) (:or-later? y)))
-                                              (cond
-                                                ; exception-ids first
-                                                (and (:license-exception-id x) (:addition-ref         y)) -1
-                                                ; then AdditionRefs
-                                                (and (:addition-ref         x) (:license-exception-id y)) 1
-                                                :else                          (compare (map->sortable-string x) (map->sortable-string y)))
-                                              (compare (map->sortable-string x) (map->sortable-string y)))
-    (:license-id x)                         -1
-    (:license-id y)                         1
+    (and (:license-id x) (:license-id y))     (if (and (= (s/lower-case (:license-id x)) (s/lower-case (:license-id y)))
+                                                       (= (:or-later? x) (:or-later? y)))
+                                                (cond
+                                                  ; exception-ids first
+                                                  (and (:license-exception-id x) (:addition-ref         y)) -1
+                                                  ; then AdditionRefs
+                                                  (and (:addition-ref         x) (:license-exception-id y)) 1
+                                                  :else                          (compare (map->sortable-string x) (map->sortable-string y)))
+                                                (compare (map->sortable-string x) (map->sortable-string y)))
+    (:license-id x)                           -1
+    (:license-id y)                           1
+
     ; then LicenseRefs
-    (and (:license-ref x) (:license-ref y)) (if (and (= (:license-ref x)  (:license-ref y))
-                                                     (= (:document-ref x) (:document-ref y)))
-                                              (cond
-                                                ; exception-ids first
-                                                (and (:license-exception-id x) (:addition-ref         y)) -1
-                                                ; then AdditionRefs
-                                                (and (:addition-ref         x) (:license-exception-id y)) 1
-                                                :else                          (compare (map->sortable-string x) (map->sortable-string y)))
-                                              (compare (map->sortable-string x) (map->sortable-string y)))
-    (:license-ref x)                        -1
-    (:license-ref y)                        1
+    (and (:license-ref x) (:license-ref y))   (if (and (= (:license-ref x)  (:license-ref y))
+                                                       (= (:document-ref x) (:document-ref y)))
+                                                (cond
+                                                  ; exception-ids first
+                                                  (and (:license-exception-id x) (:addition-ref         y)) -1
+                                                  ; then AdditionRefs
+                                                  (and (:addition-ref         x) (:license-exception-id y)) 1
+                                                  :else                          (compare (map->sortable-string x) (map->sortable-string y)))
+                                                (compare (map->sortable-string x) (map->sortable-string y)))
+    (:license-ref x)                          -1
+    (:license-ref y)                          1
+
     ; then special forms
     (and (:special-form x) (:special-form y)) (compare (special-form->string x) (special-form->string y))
-    (:special-form x)                       -1
-    (:special-form y)                       1
-    :else                                   1))
+    (:special-form x)                         -1
+    (:special-form y)                         1
+    :else                                     1))
 
 (defn- compare-sequences
   "Compares two sequences, as found in a parse tree.  Comparisons are based on
@@ -322,8 +322,8 @@
                                  :addition-ref         #(case (count %&)
                                                           1 {:addition-ref  (first %&)}
                                                           2 {:addition-document-ref (first %&) :addition-ref (second %&)})
-                                 :none                 #(hash-map :special-form :none)
-                                 :no-assertion         #(hash-map :special-form :no-assertion)
+                                 :none                 (constantly {:special-form :none})
+                                 :no-assertion         (constantly {:special-form :no-assertion})
                                  :license-or-later     #(merge {:or-later? true} (first %&))
                                  :with-expression      #(merge (first %&)        (second %&))
                                  :and-expression       #(case (count %&)
@@ -341,7 +341,7 @@
                (if sort-licenses?               (sort-parse-tree             parse-tree) parse-tree)
                (if collapse-redundant-clauses?  (collapse-redundant-clauses  parse-tree) parse-tree)
                (if (and collapse-redundant-clauses?
-                        sort-licenses?)         (sort-parse-tree             parse-tree) parse-tree)))))))  ; Post-sort, to ensure results of collapsing redundant clauses get sorted
+                        sort-licenses?)         (sort-parse-tree             parse-tree) parse-tree)))))))  ; Re-sort, to ensure the results of collapsing redundant clauses also get sorted
 
 #_{:clj-kondo/ignore [:unused-binding]}
 (defn parse
@@ -363,8 +363,8 @@
     and those that don't will be left unchanged in the parse tree.
   * `:collapse-redundant-clauses?` (`boolean`, default `true`) - controls
     whether redundant clauses (e.g. `\"Apache-2.0 AND Apache-2.0\"`) are
-    collapsed during parsing.  Note: disabling sorting (`:sort-licenses?`) may
-    cause redundant clauses to remain in the parse tree.
+    collapsed during parsing.  Note: disabling sorting (`:sort-licenses?`) will
+    cause some logically redundant clauses to remain in the parse tree.
   * `:sort-licenses?` (`boolean`, default `true`) - controls whether licenses
     that appear at the same level in the parse tree are sorted alphabetically.
     This means that some parse trees will be identical for different (though
@@ -465,11 +465,6 @@
            (parse opts)
            unparse)))
 
-(defn ^:deprecated ^:no-doc normalise
-  "Deprecated - use [[canonicalise]] instead."
-  ([^String s]      (canonicalise s nil))
-  ([^String s opts] (canonicalise s opts)))
-
 #_{:clj-kondo/ignore [:unused-binding]}
 (defn valid?
   "Is `s` (a `String`) a valid SPDX license expression?
@@ -527,10 +522,10 @@
   ([parse-tree] (extract-ids parse-tree nil))
   ([parse-tree  {:keys [include-or-later?] :or {include-or-later? false}}]
    (walk {:license-fn #(into #{} (filter identity [(when (:license-id           %) (str (:license-id %) (when (and include-or-later? (:or-later? %)) "+")))
-                                                   (when (:license-exception-id %) (:license-exception-id        %))
+                                                   (when (:license-exception-id %) (:license-exception-id       %))
                                                    (when (:license-ref          %) (sl/license-ref-map->string  %))
                                                    (when (:addition-ref         %) (se/addition-ref-map->string %))
-                                                   (when (:special-form         %) (special-form->string         %))]))
+                                                   (when (:special-form         %) (special-form->string        %))]))
           :group-fn   #(not-empty (into #{} cat (rest %2)))}  ; Strip leading operator keyword then flatten the rest (%2 is a 2-level nested sequence) and put in a set
          parse-tree)))
 
@@ -545,8 +540,14 @@
   (sl/init!)
   (se/init!)
   (sir/init!)
-  @license-ids-fragment
-  @exception-ids-fragment
-  @grammar-d
   @parser-d
   nil)
+
+
+; Deprecated vars, to be removed in the next major version
+
+(defn ^:deprecated ^:no-doc normalise
+  "Deprecated - use [[canonicalise]] instead."
+  ([^String s]      (canonicalise s nil))
+  ([^String s opts] (canonicalise s opts)))
+
