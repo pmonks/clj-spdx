@@ -40,8 +40,8 @@
   * `:license-ref` - LicenseRef
   * `:addition-ref` - AdditionRef
   * `:special-form` - one of the special forms (`NONE`, `NOASSERTION`)
-  * `nil` - `s` is not a listed SPDX identifier, LicenseRef or
-    AdditionRef"
+  * `nil` - `s` is not a listed SPDX identifier, LicenseRef,
+    AdditionRef, or special form"
   [^String s]
   (when s
     (cond
@@ -62,7 +62,7 @@
 (defn canonicalise
   "Canonicalises `s` (an SPDX identifier, Ref, or special form), by returning it
   in its canonical case.  Returns `nil` if `s` is `nil` or not a listed SPDX
-  identifier, LicenseRef, AdditionRef or special form (`NONE`, `NOASSERTION`).
+  identifier, LicenseRef, AdditionRef, or special form (`NONE`, `NOASSERTION`).
 
   Notes:
 
@@ -73,12 +73,12 @@
   [^String s]
   (case (id-type s)
     (:license-id  :license-ref :special-form) (sl/canonicalise s)
-    (:exception-id :addition-ref)              (se/canonicalise s)
+    (:exception-id :addition-ref)             (se/canonicalise s)
     nil))
 
 (defn equivalent?
-  "Are `s1` and `s2` (`String`s) equivalent SPDX identifiers, LicenseRefs or
-  AdditionRefs (i.e. taking the SPDX case sensitivity rules in
+  "Are `s1` and `s2` (`String`s) equivalent SPDX identifiers, LicenseRefs,
+  AdditionRefs, or special forms (i.e. taking the SPDX case sensitivity rules in
   [SPDX Specification Annex B](https://spdx.github.io/spdx-spec/v3.0.2/annexes/spdx-license-expressions/#case-sensitivity)
   into account)?
 
@@ -86,7 +86,8 @@
 
   * Returns `true` if `s1` and `s2` are both `nil`.
   * Returns `false` if `s1` or `s2` are not listed SPDX identifiers or
-    LicenseRefs or AdditionRefs, even if they are otherwise equal."
+    LicenseRefs, AdditionRefs, or special forms, even if they are otherwise
+    equal."
   [^String s1 ^String s2]
   (boolean
     (or (and (nil? s1) (nil? s2))
@@ -123,7 +124,8 @@
 
 (defn deprecated?
   "Is `id` (a `String`) deprecated?  Also returns `false` if `id` is not an SPDX
-  listed identifier (including for LicenseRefs and AdditionRefs).
+  listed identifier (including for LicenseRefs, AdditionRefs, and special
+  forms).
 
   See [this SPDX FAQ item](https://github.com/spdx/license-list-XML/blob/main/DOCS/faq.md#what-does-it-mean-when-a-license-id-is-deprecated)
   for details on what this means."
