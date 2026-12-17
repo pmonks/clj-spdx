@@ -30,7 +30,7 @@ Note also that this project has no official relationship with the [SPDX project]
 `Spdx-Java-Library` has two ways of obtaining the data files that comprise the SPDX license list:
 
 1. Using a pre-packaged copy of the files stored inside the JAR (which may not be the latest version)
-2. Downloading the latest version of the files from the internet, and caching them locally (as of SPDX license list v3.28.0 this comprises approximately 800 files totaling around 25MB)
+2. Downloading the latest version of the files from the internet, and caching them locally (as of SPDX license list v3.29.0 this comprises approximately 830 files totaling around 25MB)
 
 This is controlled via the [`org.spdx.useJARLicenseInfoOnly` JVM property](https://github.com/spdx/Spdx-Java-Library?tab=readme-ov-file#configuration-options), which defaults to `false` (i.e. method 2 is the default).  The challenge is that  `Spdx-Java-Library` can take a minute or more to download these assets the first time, and while `clj-spdx` does its best to workaround those costs (by parallelising the downloads), they remain substantial.
 
@@ -82,7 +82,7 @@ deps-try com.github.pmonks/clj-spdx
 (require '[spdx.identifiers :as si])
 
 (si/version)
-;=> "3.28.0"
+;=> "3.29.0"
 
 (si/ids)
 ;=> #{"MulanPSL-1.0" "OPUBL-1.0" "CC-BY-SA-1.0" [and many many more]
@@ -154,7 +154,7 @@ deps-try com.github.pmonks/clj-spdx
 (sm/init!)
 
 ; Matching can also be time consuming, since it has to evaluate every SPDX
-; matching template (all 811 of them, as of SPDX license list v3.28.0) against
+; matching template (all 826 of them, as of SPDX license list v3.29.0) against
 ; the provided text.  See https://github.com/spdx/Spdx-Java-Library/issues/341
 ; for one suggestion for speeding up this computation.
 (sm/licenses-within-text (str apache-20-text "\n\n" mit-text))
